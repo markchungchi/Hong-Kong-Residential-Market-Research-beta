@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apkUrl": "https://raw.githubusercontent.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/main/ccl-rvd-lookup-debug.apk",
-  "notes": "樓市數據 1.2：差估署圖表顯示數據期間，圖上掃動可查看該點日子同數字。"
+  "notes": "樓市數據 1.3：差估署「選擇系列」可以直接撳系列名稱，唔使再撳「選擇「……」」。"
 }
