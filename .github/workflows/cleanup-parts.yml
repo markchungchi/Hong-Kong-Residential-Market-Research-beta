@@ -1,0 +1,29 @@
+name: Remove encoded parts
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-parts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove staging files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch apk-parts
+          git rm --ignore-unmatch .github/workflows/assemble-apk.yml .github/workflows/cleanup-parts.yml
+          if git diff --cached --quiet; then
+            echo "Nothing to remove"
+            exit 0
+          fi
+          git commit -m "Remove temporary encoded APK parts"
+          git push
