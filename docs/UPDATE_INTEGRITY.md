@@ -10,7 +10,7 @@
 {
   "versionCode": 6,
   "versionName": "1.5",
-  "apkUrl": "https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/download/v1.5/ccl-rvd-lookup-v1.5.apk",
+  "apkUrl": "https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/download/v1.5/ccl-rvd-lookup.apk",
   "sha256": "0f224f9a22bed0327c9bf0664121d3b2057552f6e5d1cbbc1aa2a1c510a76bdd",
   "sizeBytes": 17117325,
   "releaseUrl": "https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/tag/v1.5",
@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | `versionCode` | Integer | 必須大於現時已安裝版本方可覆蓋升級 |
 | `versionName` | String | 顯示給用戶的版本字串 |
-| `apkUrl` | String (HTTPS) | 帶版本號的 GitHub Releases asset 下載連結（避免快取舊檔） |
+| `apkUrl` | String (HTTPS) | 帶版本號 tag 的 GitHub Releases asset 下載連結（避免快取舊檔） |
 | `sha256` | String | 64 位小寫十六進位 SHA-256 雜湊值 |
 | `sizeBytes` | Long | 預期 APK 檔案大小（bytes） |
 | `releaseUrl` | String (HTTPS) | 對應 GitHub Release 頁面連結（可選） |
@@ -58,6 +58,7 @@ val releaseUrl = json.optString("releaseUrl").trim().ifEmpty { null }
 ```kotlin
 private val ALLOWED_HOSTS = setOf(
     "github.com",
+    "release-assets.githubusercontent.com",
     "objects.githubusercontent.com",
     "raw.githubusercontent.com",
 )

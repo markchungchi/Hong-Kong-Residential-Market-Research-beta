@@ -62,7 +62,7 @@ jobs:
             NOTES="樓市數據 ${VERSION_NAME}"
           fi
           TAG="v${VERSION_NAME}"
-          APK_ASSET="ccl-rvd-lookup-${TAG}.apk"
+          APK_ASSET="ccl-rvd-lookup.apk"
           {
             echo "version_name=${VERSION_NAME}"
             echo "version_code=${VERSION_CODE}"

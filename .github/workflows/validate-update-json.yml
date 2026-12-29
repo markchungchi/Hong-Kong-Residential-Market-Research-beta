@@ -45,7 +45,12 @@ jobs:
               errors.append("apkUrl must be an HTTPS URL")
           else:
               host = urlparse(apk_url).hostname or ""
-              allowed = {"github.com", "objects.githubusercontent.com", "raw.githubusercontent.com"}
+              allowed = {
+                  "github.com",
+                  "release-assets.githubusercontent.com",
+                  "objects.githubusercontent.com",
+                  "raw.githubusercontent.com",
+              }
               if host not in allowed:
                   errors.append(f"apkUrl host '{host}' is not in allowed GitHub hosts: {sorted(allowed)}")
 

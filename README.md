@@ -14,13 +14,13 @@
 | 套件名稱 | `hk.mark.ccllookup` |
 | 最低系統要求 | Android 8.0（API 26）或以上 |
 | 目標 SDK | Android 15（API 35） |
-| APK 檔案 | `ccl-rvd-lookup-v1.5.apk`（建議經 GitHub Releases 下載） |
+| APK 檔案 | `ccl-rvd-lookup.apk`（建議經 GitHub Releases 下載） |
 | 檔案大小 | `17,117,325` bytes（約 16.3 MiB） |
 | SHA-256 | `0f224f9a22bed0327c9bf0664121d3b2057552f6e5d1cbbc1aa2a1c510a76bdd` |
 
 ## 下載與安裝
 
-1. 前往 **[GitHub Releases（最新版本）](https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/latest)** 下載 `ccl-rvd-lookup-v1.5.apk`。
+1. 前往 **[GitHub Releases（最新版本）](https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/latest)** 下載 `ccl-rvd-lookup.apk`。
    > **舊連結過渡說明**：根目錄原有的 `ccl-rvd-lookup-debug.apk` 僅為兼容舊版連結而暫時保留；未來所有新版本將統一透過 GitHub Releases 分發，不再直接 commit APK 或 base64 碎片入 `main`。
 2. 在 Android 手機開啟該 APK，按系統提示允許「安裝未知來源應用程式」並完成安裝。
 3. 之後可透過 App 內建的更新功能讀取 [`update.json`](./update.json) 檢查新版本。
@@ -33,10 +33,10 @@
 
 ```bash
 # Linux
-sha256sum ccl-rvd-lookup-v1.5.apk
+sha256sum ccl-rvd-lookup.apk
 
 # macOS
-shasum -a 256 ccl-rvd-lookup-v1.5.apk
+shasum -a 256 ccl-rvd-lookup.apk
 ```
 
 預期輸出應包含：
