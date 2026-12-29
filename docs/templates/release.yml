@@ -1,0 +1,183 @@
+# 範本：放到你的 Android 原始碼倉庫的 `.github/workflows/release.yml`
+# 作用：自動 build 已簽署的 Release APK、計算 SHA-256、發布到本倉庫 GitHub Releases，並自動更新 update.json
+# 詳見 docs/CI_CD_SETUP.md
+
+name: Build and Publish Beta APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "版本名稱（例如 1.6）"
+        required: true
+      version_code:
+        description: "Android versionCode（例如 7）"
+        required: true
+      notes:
+        description: "更新說明"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DIST_REPO: "markchungchi/Hong-Kong-Residential-Market-Research-beta"
+  JAVA_VERSION: "17"
+  APK_SOURCE_PATH: "app/build/outputs/apk/release/app-release.apk"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_VERSION_NAME" ]]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+            VERSION_CODE="$INPUT_VERSION_CODE"
+            NOTES="$INPUT_NOTES"
+          else
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            VERSION_CODE=$(grep -Eo 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | grep -Eo '[0-9]+')
+            NOTES="樓市數據 ${VERSION_NAME}"
+          fi
+          TAG="v${VERSION_NAME}"
+          APK_ASSET="ccl-rvd-lookup-${TAG}.apk"
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "tag=${TAG}"
+            echo "apk_asset=${APK_ASSET}"
+            echo "notes<<EOF"
+            echo "${NOTES}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release.jks"
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare APK and SHA-256 checksum
+        id: artifact
+        env:
+          APK_ASSET: ${{ steps.meta.outputs.apk_asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "$APK_SOURCE_PATH" "dist/${APK_ASSET}"
+          SHA256=$(sha256sum "dist/${APK_ASSET}" | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s "dist/${APK_ASSET}")
+          echo "${SHA256}  ${APK_ASSET}" > "dist/${APK_ASSET}.sha256"
+          {
+            echo "sha256=${SHA256}"
+            echo "size_bytes=${SIZE_BYTES}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release to distribution repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APK_ASSET: ${{ steps.meta.outputs.apk_asset }}
+          SHA256: ${{ steps.artifact.outputs.sha256 }}
+          SIZE_BYTES: ${{ steps.artifact.outputs.size_bytes }}
+          NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          set -euo pipefail
+          cat > "${RUNNER_TEMP}/release-notes.md" <<EOF
+          ### 樓市數據 ${TAG}（\`versionCode: ${VERSION_CODE}\`）
+
+          ${NOTES}
+
+          #### 檔案校驗
+          - 檔案：\`${APK_ASSET}\`
+          - 大小：\`${SIZE_BYTES}\` bytes
+          - SHA-256：\`${SHA256}\`
+          EOF
+          gh release create "$TAG" \
+            -R "$DIST_REPO" \
+            --target main \
+            --title "樓市數據 ${TAG} (Beta)" \
+            --latest \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            "dist/${APK_ASSET}" \
+            "dist/${APK_ASSET}.sha256"
+
+      - name: Update update.json in distribution repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APK_ASSET: ${{ steps.meta.outputs.apk_asset }}
+          SHA256: ${{ steps.artifact.outputs.sha256 }}
+          SIZE_BYTES: ${{ steps.artifact.outputs.size_bytes }}
+          NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          set -euo pipefail
+          git clone --depth=1 "https://x-access-token:${GH_TOKEN}@github.com/${DIST_REPO}.git" dist-repo
+          python3 - <<'PY'
+          import json, os
+          dist_repo = os.environ["DIST_REPO"]
+          tag = os.environ["TAG"]
+          apk_asset = os.environ["APK_ASSET"]
+          data = {
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "apkUrl": f"https://github.com/{dist_repo}/releases/download/{tag}/{apk_asset}",
+              "sha256": os.environ["SHA256"],
+              "sizeBytes": int(os.environ["SIZE_BYTES"]),
+              "releaseUrl": f"https://github.com/{dist_repo}/releases/tag/{tag}",
+              "notes": os.environ["NOTES"],
+          }
+          with open("dist-repo/update.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+          git -C dist-repo config user.name "github-actions[bot]"
+          git -C dist-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C dist-repo add update.json
+          if git -C dist-repo diff --cached --quiet; then
+            echo "update.json unchanged"
+            exit 0
+          fi
+          git -C dist-repo commit -m "Publish 樓市數據 ${VERSION_NAME} update.json"
+          git -C dist-repo push
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks" "${RUNNER_TEMP}/release-notes.md"

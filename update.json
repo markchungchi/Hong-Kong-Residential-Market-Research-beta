@@ -1,6 +1,9 @@
 {
   "versionCode": 6,
   "versionName": "1.5",
-  "apkUrl": "https://raw.githubusercontent.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/main/ccl-rvd-lookup-debug.apk",
+  "apkUrl": "https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/download/v1.5/ccl-rvd-lookup-v1.5.apk",
+  "sha256": "0f224f9a22bed0327c9bf0664121d3b2057552f6e5d1cbbc1aa2a1c510a76bdd",
+  "sizeBytes": 17117325,
+  "releaseUrl": "https://github.com/markchungchi/Hong-Kong-Residential-Market-Research-beta/releases/tag/v1.5",
   "notes": "樓市數據 1.5：差估署期間預設顯示近3年。另外包括 1.4：分享 CSV 掣收埋但功能保留；中原指數同差估署系列改用下拉選單；差估署「範圍」改為同中原一樣嘅「期間」；住宅類別加上實用面積說明。"
 }
