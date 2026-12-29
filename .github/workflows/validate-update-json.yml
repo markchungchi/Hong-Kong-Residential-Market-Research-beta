@@ -1,0 +1,109 @@
+name: Validate update.json
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "update.json"
+      - ".github/workflows/validate-update-json.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "update.json"
+      - ".github/workflows/validate-update-json.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate schema and verify APK download
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, re, sys, urllib.request
+          from urllib.parse import urlparse
+
+          with open("update.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          errors = []
+          version_code = data.get("versionCode")
+          if not isinstance(version_code, int) or isinstance(version_code, bool) or version_code <= 0:
+              errors.append("versionCode must be a positive integer")
+
+          version_name = data.get("versionName")
+          if not isinstance(version_name, str) or not version_name.strip():
+              errors.append("versionName must be a non-empty string")
+
+          apk_url = data.get("apkUrl")
+          if not isinstance(apk_url, str) or not apk_url.startswith("https://"):
+              errors.append("apkUrl must be an HTTPS URL")
+          else:
+              host = urlparse(apk_url).hostname or ""
+              allowed = {
+                  "github.com",
+                  "release-assets.githubusercontent.com",
+                  "objects.githubusercontent.com",
+                  "raw.githubusercontent.com",
+              }
+              if host not in allowed:
+                  errors.append(f"apkUrl host '{host}' is not in allowed GitHub hosts: {sorted(allowed)}")
+
+          notes = data.get("notes")
+          if not isinstance(notes, str) or not notes.strip():
+              errors.append("notes must be a non-empty string")
+
+          expected_sha = data.get("sha256")
+          if expected_sha is not None:
+              if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+                  errors.append("sha256 must be a 64-character lowercase hex string")
+
+          expected_size = data.get("sizeBytes")
+          if expected_size is not None:
+              if not isinstance(expected_size, int) or isinstance(expected_size, bool) or expected_size <= 0:
+                  errors.append("sizeBytes must be a positive integer")
+
+          release_url = data.get("releaseUrl")
+          if release_url is not None:
+              if not isinstance(release_url, str) or not release_url.startswith("https://github.com/"):
+                  errors.append("releaseUrl must start with https://github.com/")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Schema OK: v{version_name} (versionCode={version_code})")
+
+          req = urllib.request.Request(apk_url, headers={"User-Agent": "update-json-validator"})
+          hasher = hashlib.sha256()
+          total = 0
+          with urllib.request.urlopen(req, timeout=120) as resp:
+              if resp.status != 200:
+                  print(f"::error::apkUrl returned HTTP {resp.status}", file=sys.stderr)
+                  sys.exit(1)
+              while True:
+                  chunk = resp.read(1024 * 1024)
+                  if not chunk:
+                      break
+                  hasher.update(chunk)
+                  total += len(chunk)
+
+          actual_sha = hasher.hexdigest()
+          print(f"Downloaded {total} bytes, sha256={actual_sha}")
+
+          if expected_size is not None and total != expected_size:
+              print(f"::error::sizeBytes mismatch: expected {expected_size}, got {total}", file=sys.stderr)
+              sys.exit(1)
+
+          if expected_sha is not None and actual_sha != expected_sha:
+              print(f"::error::sha256 mismatch: expected {expected_sha}, got {actual_sha}", file=sys.stderr)
+              sys.exit(1)
+
+          print("All checks passed!")
+          PY
